@@ -64,7 +64,67 @@ elif menu == 'Télécharger les données brutes':
 
 # Option 3 : dashboard des données nettoyées
 elif menu == 'Dashboard':
-    st.info('Option en construction')
+    st.subheader('Dashboard des données nettoyées')
+
+    # Choix de la source avec des boutons
+    source = st.radio('Choisir les données :', ['Books to Scrape', 'Gaaraas', 'Bulletins climatologiques'], horizontal=True)
+
+    # Connexion à la base de données
+    conn = sqlite3.connect('data/data_collection.db')
+
+    if source == 'Books to Scrape':
+        df = pd.read_sql_query('''SELECT * FROM Books_table''', conn)
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric('Nombre de livres', len(df))
+        col2.metric('Prix moyen (£)', round(df['Prix'].mean(), 2))
+        col3.metric('Note moyenne', round(df['Note'].mean(), 2))
+
+        st.write('**Nombre de livres par catégorie (top 10)**')
+        st.bar_chart(df['Catégorie'].value_counts().head(10))
+
+        st.write('**Nombre de livres par note**')
+        st.bar_chart(df['Note'].value_counts().sort_index())
+
+        st.write('**Prix moyen par note**')
+        st.bar_chart(df.groupby('Note')['Prix'].mean())
+
+    elif source == 'Gaaraas':
+        df = pd.read_sql_query('''SELECT * FROM Gaaraas_table''', conn)
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Nombre d'annonces", len(df))
+        col2.metric('Prix moyen (CFA)', int(df['Prix'].mean()))
+        col3.metric('Kilométrage moyen', int(df['Kilométrage'].mean()))
+
+        st.write("**Nombre d'annonces par marque (top 10)**")
+        st.bar_chart(df['Marque'].value_counts().head(10))
+
+        st.write('**Prix moyen par marque (top 10)**')
+        st.bar_chart(df.groupby('Marque')['Prix'].mean().sort_values(ascending=False).head(10))
+
+        st.write('**Type de boîte de vitesse**')
+        st.bar_chart(df['Boîte de vitesse'].value_counts())
+
+    else:
+        df = pd.read_sql_query('''SELECT * FROM Bulletins_table''', conn)
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric('Nombre de stations', df['station'].nunique())
+        col2.metric('Température max record (°C)', df['tmax_maxmax'].max())
+        col3.metric('Température min record (°C)', df['tmin_minmin'].min())
+
+        st.write('**Température maximale moyenne par station**')
+        st.bar_chart(df.groupby('station')['tmax_maxmax'].mean())
+
+        st.write('**Température maximale moyenne par année**')
+        st.bar_chart(df.groupby('annee')['tmax_maxmax'].mean())
+
+    conn.close()
+
+    # Affichage du tableau
+    st.write('**Données**')
+    st.dataframe(df)
 
 # Formulaires d'évaluation
 else:
