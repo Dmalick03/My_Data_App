@@ -1,6 +1,10 @@
 import streamlit as st
 import pandas as pd
 import sqlite3
+import time
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.chrome.service import Service
 
 
 # Titre de l'application (comme dans le cours)
@@ -41,6 +45,125 @@ st.markdown('''<style> .stButton>button {
     height: 3em;
     width: 25em;
 }</style>''', unsafe_allow_html=True)
+
+# Lancement du navigateur sur le serveur (remplace gs.Chrome() de Colab)
+def lancer_driver():
+    options = webdriver.ChromeOptions()
+    options.add_argument('--headless')
+    options.add_argument('--no-sandbox')
+    options.add_argument('--disable-dev-shm-usage')
+    options.binary_location = '/usr/bin/chromium'
+    return webdriver.Chrome(service=Service('/usr/bin/chromedriver'), options=options)
+
+
+# Scraping Books to Scrape (même code que le notebook)
+def scraper_books(driver, nb_pages):
+    rating_dict = {'One': 1, 'Two': 2, 'Three': 3, 'Four': 4, 'Five': 5}
+    df = pd.DataFrame()
+
+    for index_page in range(1, nb_pages + 1):
+        url = f'https://books.toscrape.com/catalogue/page-{index_page}.html'
+        driver.get(url)
+        time.sleep(1)
+        containers = driver.find_elements(By.CSS_SELECTOR, 'article.product_pod')
+
+        data = []
+        for container in containers:
+            try:
+                rating_class = container.find_element(By.CSS_SELECTOR, 'p.star-rating').get_attribute('class')
+                dic = {
+                    'Titre': container.find_element(By.CSS_SELECTOR, 'h3 a').get_attribute('title'),
+                    'Prix': container.find_element(By.CSS_SELECTOR, 'p.price_color').text,
+                    'Disponibilité': container.find_element(By.CSS_SELECTOR, 'p.instock.availability').text,
+                    'Nombre de produits': len(containers),
+                    'Note': rating_dict[rating_class.split()[-1]],
+                    'Lien': container.find_element(By.CSS_SELECTOR, 'h3 a').get_attribute('href')
+                }
+                data.append(dic)
+            except:
+                pass
+
+        for dic in data:
+            try:
+                driver.get(dic['Lien'])
+                time.sleep(0.5)
+                number_reviews = None
+                tax = None
+                for row in driver.find_elements(By.CSS_SELECTOR, 'table.table.table-striped tr'):
+                    th = row.find_element(By.TAG_NAME, 'th').text
+                    td = row.find_element(By.TAG_NAME, 'td').text
+                    if th == 'Number of reviews':
+                        number_reviews = td
+                    if th == 'Tax':
+                        tax = td
+                description_elements = driver.find_elements(By.CSS_SELECTOR, '#product_description + p')
+                breadcrumb = driver.find_elements(By.CSS_SELECTOR, 'ul.breadcrumb li')
+                dic['Nombre de reviews'] = number_reviews
+                dic['Description'] = description_elements[0].text if len(description_elements) > 0 else ''
+                dic['Catégorie'] = breadcrumb[2].text if len(breadcrumb) > 2 else ''
+                dic['Tax'] = tax
+            except:
+                pass
+
+        DF = pd.DataFrame(data)
+        df = pd.concat([df, DF], axis=0).reset_index(drop=True)
+
+    return df
+
+
+# Scraping Gaaraas (même code que le notebook)
+def scraper_gaaraas(driver, nb_pages):
+    df = pd.DataFrame()
+
+    for index_page in range(1, nb_pages + 1):
+        url = f'https://www.gaaraas.com/fr/users/dakar-auto?page={index_page}'
+        driver.get(url)
+        time.sleep(3)
+        containers = driver.find_elements(By.CSS_SELECTOR, "a[href*='/vehicle_listings/']")
+
+        if len(containers) == 0:
+            break
+
+        data = []
+        for container in containers:
+            try:
+                lines = container.text.split('\n')
+                titre = None
+                region = None
+                prix = None
+                kilometrage = None
+                boite = None
+
+                for i in range(len(lines)):
+                    line = lines[i].strip()
+                    if titre is None and line[:4].isdigit() and len(line) > 5:
+                        titre = line
+                        region = lines[i + 1].strip()
+                    if line == 'PRIX':
+                        prix = lines[i + 1].strip()
+                    if line.startswith('KILOM'):
+                        kilometrage = lines[i + 1].strip()
+                    if line in ['Automatique', 'Manuelle']:
+                        boite = line
+
+                mots = titre.split()
+                dic = {
+                    'Marque': mots[1],
+                    'Modèle': ' '.join(mots[2:]),
+                    'Année': mots[0],
+                    'Prix': prix,
+                    'Kilométrage': kilometrage,
+                    'Boîte de vitesse': boite,
+                    'Région': region
+                }
+                data.append(dic)
+            except:
+                pass
+
+        DF = pd.DataFrame(data)
+        df = pd.concat([df, DF], axis=0).reset_index(drop=True)
+
+    return df
 
 
 # Menu dans la barre latérale
