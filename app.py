@@ -177,7 +177,48 @@ menu = st.sidebar.selectbox('Menu', [
 
 # Option 1 : scraper des données
 if menu == 'Scraper des données':
-    st.info('Option en construction')
+    st.subheader('Scraper des données avec Selenium')
+
+    # Choix de la source et du nombre de pages
+    source = st.radio('Choisir le site :', ['Books to Scrape', 'Gaaraas'], horizontal=True)
+
+    if source == 'Books to Scrape':
+        nb_pages = st.slider('Nombre de pages à scraper', 1, 50, 1)
+    else:
+        nb_pages = st.slider('Nombre de pages à scraper', 1, 100, 1)
+
+    if st.button('Lancer le scraping'):
+        try:
+            with st.spinner('Scraping en cours, veuillez patienter...'):
+                driver = lancer_driver()
+
+                if source == 'Books to Scrape':
+                    df = scraper_books(driver, nb_pages)
+                    table = 'Books_scraping_app'
+                else:
+                    df = scraper_gaaraas(driver, nb_pages)
+                    table = 'Gaaraas_scraping_app'
+
+                driver.quit()
+
+            # Enregistrement dans la base de données SQL
+            conn = sqlite3.connect('data/data_collection.db')
+            df.to_sql(table, conn, index=False, if_exists='append')
+            conn.commit()
+            conn.close()
+
+            st.success(f'{len(df)} lignes récupérées et enregistrées dans la table {table}')
+            st.dataframe(df)
+
+            st.download_button(
+                label='Télécharger en CSV',
+                data=df.to_csv(index=False).encode('utf-8-sig'),
+                file_name='donnees_scrapees.csv',
+                mime='text/csv'
+            )
+
+        except Exception as e:
+            st.error(f'Erreur pendant le scraping : {e}')
 
 # Option 2 : télécharger les données brutes (Web Scraper)
 elif menu == 'Télécharger les données brutes':
