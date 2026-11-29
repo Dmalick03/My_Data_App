@@ -292,4 +292,9 @@ elif menu == 'Dashboard':
 
 # Formulaires d'évaluation
 else:
-    st.info('Option en construction')
+    st.subheader("Formulaires d'évaluation de l'application")
+    st.write("Merci de prendre quelques minutes pour évaluer l'application. Choisissez l'un des deux formulaires :")
+
+    col1, col2 = st.columns(2)
+    col1.link_button('Formulaire Kobo', 'https://ee.kobotoolbox.org/x/WQEX5TC3')
+    col2.link_button('Formulaire Google Forms', 'https://docs.google.com/forms/d/e/1FAIpQLSfi8Oto2PT9giEKVRtVg5mR55SraWoXzjhJpd4dTQgGGnenww/viewform')
